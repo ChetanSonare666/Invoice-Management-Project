@@ -1,64 +1,62 @@
 {% extends 'base.html' %}
 
-{% block title %}Products{% endblock %}
-
 {% block content %}
 
-<h2>Product Management</h2>
+<h1>Products</h1>
 
-<a href="{% url 'products:product_create' %}" class="btn">
-    + Add Product
-</a>
+<a href="{% url 'products:product_create' %}">Add Product</a>
 
-<div class="table-wrapper">
-<table>
+<form method="GET">
+    <input
+        type="text"
+        name="q"
+        placeholder="Search products..."
+        value="{{ query }}"
+    >
+    <button type="submit">Search</button>
+    <a href="{% url 'products:product_list' %}">Clear</a>
+</form>
 
-    <thead>
-        <tr>
-            <th>ID</th>
-            <th>Name</th>
-            <th>Price</th>
-            <th>Stock</th>
-            <th>Actions</th>
-        </tr>
-    </thead>
+<table border="1" cellpadding="10">
+    <tr>
+        <th>Name</th>
+        <th>Description</th>
+        <th>Price</th>
+        <th>Stock</th>
+        <th>Actions</th>
+    </tr>
 
-    <tbody>
-
-        {% for product in products %}
-
-        <tr>
-            <td>{{ product.id }}</td>
-            <td>{{ product.name }}</td>
-            <td>₹{{ product.price }}</td>
-            <td>{{ product.stock }}</td>
-
-            <td class="actions">
-
-                <a href="{% url 'products:product_update' product.id %}"
-                   class="btn">
-                    Edit
-                </a>
-
-                <a href="{% url 'products:product_delete' product.id %}"
-                   class="btn danger">
-                    Delete
-                </a>
-
-            </td>
-        </tr>
-
-        {% empty %}
-
-        <tr>
-            <td colspan="5">No products found.</td>
-        </tr>
-
-        {% endfor %}
-
-    </tbody>
-
+    {% for product in page_obj %}
+    <tr>
+        <td>{{ product.name }}</td>
+        <td>{{ product.description }}</td>
+        <td>₹{{ product.price }}</td>
+        <td>{{ product.stock }}</td>
+        <td>
+            <a href="{% url 'products:product_update' product.pk %}">Edit</a>
+            |
+            <a href="{% url 'products:product_delete' product.pk %}">Delete</a>
+        </td>
+    </tr>
+    {% empty %}
+    <tr>
+        <td colspan="5">No products found.</td>
+    </tr>
+    {% endfor %}
 </table>
+
+<div>
+    {% if page_obj.has_previous %}
+        <a href="?q={{ query }}&page=1">First</a>
+        <a href="?q={{ query }}&page={{ page_obj.previous_page_number }}">Previous</a>
+    {% endif %}
+
+    Page {{ page_obj.number }} of {{ page_obj.paginator.num_pages }}
+
+    {% if page_obj.has_next %}
+        <a href="?q={{ query }}&page={{ page_obj.next_page_number }}">Next</a>
+        <a href="?q={{ query }}&page={{ page_obj.paginator.num_pages }}">Last</a>
+    {% endif %}
 </div>
 
 {% endblock %}

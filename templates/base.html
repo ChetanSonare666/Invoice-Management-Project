@@ -5,9 +5,18 @@
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
 
     <title>{% block title %}Invoice Management{% endblock %}</title>
-
+<nav>
     <a href="{% url 'dashboard' %}">Dashboard</a>
-    
+
+    <a href="{% url 'customers:customer_list' %}">Customers</a>
+
+    <a href="{% url 'products:product_list' %}">Products</a>
+
+    <a href="{% url 'invoices:invoice_list' %}">Invoices</a>
+
+    <a href="/admin/">Admin</a>
+</nav>
+
     <style>
         body {
             font-family: Arial, sans-serif;
@@ -113,12 +122,6 @@
 </head>
 
 <body>
-
-<nav>
-    <a href="{% url 'customers:customer_list' %}">Customers</a>
-    <a href="{% url 'products:product_list' %}">Products</a>
-    <a href="{% url 'admin:index' %}">Admin</a>
-</nav>
 
 <div class="container">
     {% if messages %}

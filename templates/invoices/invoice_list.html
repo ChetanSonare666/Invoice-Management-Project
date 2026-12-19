@@ -1,12 +1,44 @@
-
 {% extends 'base.html' %}
 
 {% block content %}
-<h2>Invoice Management</h2>
+
+<h1>Invoices</h1>
 
 <a href="{% url 'invoices:invoice_create' %}">Create Invoice</a>
 
+<form method="GET">
+
+    <input
+        type="text"
+        name="q"
+        placeholder="Search invoice or customer..."
+        value="{{ query }}"
+    >
+
+    <select name="status">
+        <option value="">All Status</option>
+
+        <option value="Pending" {% if status == 'Pending' %}selected{% endif %}>
+            Pending
+        </option>
+
+        <option value="Paid" {% if status == 'Paid' %}selected{% endif %}>
+            Paid
+        </option>
+
+        <option value="Overdue" {% if status == 'Overdue' %}selected{% endif %}>
+            Overdue
+        </option>
+    </select>
+
+    <button type="submit">Search / Filter</button>
+
+    <a href="{% url 'invoices:invoice_list' %}">Clear</a>
+
+</form>
+
 <table border="1" cellpadding="10">
+
     <tr>
         <th>Invoice Number</th>
         <th>Customer</th>
@@ -16,23 +48,56 @@
         <th>Actions</th>
     </tr>
 
-    {% for invoice in invoices %}
+    {% for invoice in page_obj %}
+
     <tr>
         <td>{{ invoice.invoice_number }}</td>
         <td>{{ invoice.customer.name }}</td>
         <td>{{ invoice.issue_date }}</td>
         <td>{{ invoice.due_date }}</td>
         <td>{{ invoice.status }}</td>
+
         <td>
             <a href="{% url 'invoices:invoice_detail' invoice.pk %}">View</a>
+            |
             <a href="{% url 'invoices:invoice_update' invoice.pk %}">Edit</a>
+            |
             <a href="{% url 'invoices:invoice_delete' invoice.pk %}">Delete</a>
         </td>
     </tr>
+
     {% empty %}
+
     <tr>
         <td colspan="6">No invoices found.</td>
     </tr>
+
     {% endfor %}
+
 </table>
+
+<div>
+
+    {% if page_obj.has_previous %}
+        <a href="?q={{ query }}&status={{ status }}&page=1">First</a>
+
+        <a href="?q={{ query }}&status={{ status }}&page={{ page_obj.previous_page_number }}">
+            Previous
+        </a>
+    {% endif %}
+
+    Page {{ page_obj.number }} of {{ page_obj.paginator.num_pages }}
+
+    {% if page_obj.has_next %}
+        <a href="?q={{ query }}&status={{ status }}&page={{ page_obj.next_page_number }}">
+            Next
+        </a>
+
+        <a href="?q={{ query }}&status={{ status }}&page={{ page_obj.paginator.num_pages }}">
+            Last
+        </a>
+    {% endif %}
+
+</div>
+
 {% endblock %}

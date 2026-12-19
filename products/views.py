@@ -3,13 +3,26 @@ from django.db.models.deletion import ProtectedError
 from django.shortcuts import render, redirect, get_object_or_404
 from .models import Product
 from .forms import ProductForm
-
+from django.core.paginator import Paginator
+from django.db.models import Q
 
 def product_list(request):
-    products = Product.objects.all().order_by('-id')
+    query = request.GET.get('q', '')
+
+    products = Product.objects.all().order_by('-created_at')
+
+    if query:
+        products = products.filter(
+            Q(name__icontains=query) |
+            Q(description__icontains=query)
+        )
+
+    paginator = Paginator(products, 10)
+    page_obj = paginator.get_page(request.GET.get('page'))
 
     return render(request, 'products/product_list.html', {
-        'products': products
+        'page_obj': page_obj,
+        'query': query,
     })
 
 

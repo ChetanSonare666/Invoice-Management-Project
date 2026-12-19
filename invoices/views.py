@@ -12,6 +12,9 @@ from products.models import Product
 
 from customers.models import Customer
 
+from django.core.paginator import Paginator
+from django.db.models import Q
+
 # Invoice item formset
 InvoiceItemFormSet = inlineformset_factory(
     Invoice,
@@ -43,13 +46,35 @@ def get_submitted_product_totals(formset):
 
 # Display all invoices
 def invoice_list(request):
-    invoices = Invoice.objects.select_related('customer').all()
+    query = request.GET.get('q', '')
+    status = request.GET.get('status', '')
 
-    return render(
-        request,
-        'invoices/invoice_list.html',
-        {'invoices': invoices}
-    )
+    invoices = Invoice.objects.select_related(
+        'customer'
+    ).order_by('-created_at')
+
+    # Search invoices
+    if query:
+        invoices = invoices.filter(
+            Q(invoice_number__icontains=query) |
+            Q(customer__name__icontains=query)
+        )
+
+    # Filter by status
+    if status:
+        invoices = invoices.filter(status=status)
+
+    # Pagination
+    paginator = Paginator(invoices, 10)
+    page_obj = paginator.get_page(request.GET.get('page'))
+
+    context = {
+        'page_obj': page_obj,
+        'query': query,
+        'status': status,
+    }
+
+    return render(request, 'invoices/invoice_list.html', context)
 
 
 # Create a new invoice
