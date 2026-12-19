@@ -1,0 +1,64 @@
+{% extends 'base.html' %}
+
+{% block title %}Products{% endblock %}
+
+{% block content %}
+
+<h2>Product Management</h2>
+
+<a href="{% url 'products:product_create' %}" class="btn">
+    + Add Product
+</a>
+
+<div class="table-wrapper">
+<table>
+
+    <thead>
+        <tr>
+            <th>ID</th>
+            <th>Name</th>
+            <th>Price</th>
+            <th>Stock</th>
+            <th>Actions</th>
+        </tr>
+    </thead>
+
+    <tbody>
+
+        {% for product in products %}
+
+        <tr>
+            <td>{{ product.id }}</td>
+            <td>{{ product.name }}</td>
+            <td>₹{{ product.price }}</td>
+            <td>{{ product.stock }}</td>
+
+            <td class="actions">
+
+                <a href="{% url 'products:product_update' product.id %}"
+                   class="btn">
+                    Edit
+                </a>
+
+                <a href="{% url 'products:product_delete' product.id %}"
+                   class="btn danger">
+                    Delete
+                </a>
+
+            </td>
+        </tr>
+
+        {% empty %}
+
+        <tr>
+            <td colspan="5">No products found.</td>
+        </tr>
+
+        {% endfor %}
+
+    </tbody>
+
+</table>
+</div>
+
+{% endblock %}

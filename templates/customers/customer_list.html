@@ -1,0 +1,62 @@
+{% extends 'base.html' %}
+
+{% block title %}Customers{% endblock %}
+
+{% block content %}
+
+<h2>Customer Management</h2>
+
+<a href="{% url 'customers:customer_create' %}" class="btn">
+    + Add Customer
+</a>
+
+<div class="table-wrapper">
+<table>
+    <thead>
+        <tr>
+            <th>ID</th>
+            <th>Name</th>
+            <th>Email</th>
+            <th>Phone</th>
+            <th>Actions</th>
+        </tr>
+    </thead>
+
+    <tbody>
+
+        {% for customer in customers %}
+
+        <tr>
+            <td>{{ customer.id }}</td>
+            <td>{{ customer.name }}</td>
+            <td>{{ customer.email }}</td>
+            <td>{{ customer.phone }}</td>
+
+            <td class="actions">
+
+                <a href="{% url 'customers:customer_update' customer.id %}"
+                   class="btn">
+                    Edit
+                </a>
+
+                <a href="{% url 'customers:customer_delete' customer.id %}"
+                   class="btn danger">
+                    Delete
+                </a>
+
+            </td>
+        </tr>
+
+        {% empty %}
+
+        <tr>
+            <td colspan="5">No customers found.</td>
+        </tr>
+
+        {% endfor %}
+
+    </tbody>
+</table>
+</div>
+
+{% endblock %}

@@ -1,0 +1,41 @@
+
+{% extends 'base.html' %}
+
+{% block content %}
+<h2>Invoice: {{ invoice.invoice_number }}</h2>
+
+<p>Customer: {{ invoice.customer.name }}</p>
+<p>Issue Date: {{ invoice.issue_date }}</p>
+<p>Due Date: {{ invoice.due_date }}</p>
+<p>Status: {{ invoice.status }}</p>
+
+<h3>Invoice Items</h3>
+
+<table border="1" cellpadding="10">
+    <tr>
+        <th>Product</th>
+        <th>Quantity</th>
+        <th>Unit Price</th>
+        <th>Total</th>
+    </tr>
+
+    {% for item in invoice.items.all %}
+    <tr>
+        <td>{{ item.product.name }}</td>
+        <td>{{ item.quantity }}</td>
+        <td>{{ item.unit_price }}</td>
+        <td>{{ item.total }}</td>
+    </tr>
+    {% empty %}
+    <tr>
+        <td colspan="4">No products added yet.</td>
+    </tr>
+    {% endfor %}
+</table>
+
+<h3>Grand Total: ₹{{ invoice.grand_total }}</h3>
+
+<a href="{% url 'invoices:invoice_update' invoice.pk %}">Edit Invoice</a>
+<a href="{% url 'invoices:invoice_delete' invoice.pk %}">Delete Invoice</a>
+
+{% endblock %}

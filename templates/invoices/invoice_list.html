@@ -1,0 +1,38 @@
+
+{% extends 'base.html' %}
+
+{% block content %}
+<h2>Invoice Management</h2>
+
+<a href="{% url 'invoices:invoice_create' %}">Create Invoice</a>
+
+<table border="1" cellpadding="10">
+    <tr>
+        <th>Invoice Number</th>
+        <th>Customer</th>
+        <th>Issue Date</th>
+        <th>Due Date</th>
+        <th>Status</th>
+        <th>Actions</th>
+    </tr>
+
+    {% for invoice in invoices %}
+    <tr>
+        <td>{{ invoice.invoice_number }}</td>
+        <td>{{ invoice.customer.name }}</td>
+        <td>{{ invoice.issue_date }}</td>
+        <td>{{ invoice.due_date }}</td>
+        <td>{{ invoice.status }}</td>
+        <td>
+            <a href="{% url 'invoices:invoice_detail' invoice.pk %}">View</a>
+            <a href="{% url 'invoices:invoice_update' invoice.pk %}">Edit</a>
+            <a href="{% url 'invoices:invoice_delete' invoice.pk %}">Delete</a>
+        </td>
+    </tr>
+    {% empty %}
+    <tr>
+        <td colspan="6">No invoices found.</td>
+    </tr>
+    {% endfor %}
+</table>
+{% endblock %}
