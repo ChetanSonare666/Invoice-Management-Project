@@ -1,13 +1,17 @@
-from django.shortcuts import render,redirect,get_object_or_404
 
+from collections import defaultdict
+
+from django.shortcuts import render, redirect, get_object_or_404
 from django.db import transaction
-from django.contrib import messages
-# Create your views here.
+from django.db.models import Sum
 from django.forms import inlineformset_factory
 
-from .models import Invoice , InvoiceItem
-from .forms import InvoiceForm , InvoiceItemForm
+from .models import Invoice, InvoiceItem
+from .forms import InvoiceForm, InvoiceItemForm
+from products.models import Product
 
+
+# Invoice item formset
 InvoiceItemFormSet = inlineformset_factory(
     Invoice,
     InvoiceItem,
@@ -16,90 +20,260 @@ InvoiceItemFormSet = inlineformset_factory(
     can_delete=True
 )
 
+
+# Calculate total quantity for each submitted product
+def get_submitted_product_totals(formset):
+    totals = defaultdict(int)
+
+    for item_form in formset.forms:
+        data = getattr(item_form, 'cleaned_data', {})
+
+        if not data or data.get('DELETE'):
+            continue
+
+        product = data.get('product')
+        quantity = data.get('quantity')
+
+        if product and quantity:
+            totals[product.pk] += quantity
+
+    return totals
+
+
+# Display all invoices
 def invoice_list(request):
-    invoices = Invoice.objects.select_related('customer').order_by('-id')
-    return render(request, 'invoices/invoice_list.html',{
-        'invoices':invoices
-    })
+    invoices = Invoice.objects.select_related('customer').all()
+
+    return render(
+        request,
+        'invoices/invoice_list.html',
+        {'invoices': invoices}
+    )
 
 
+# Create a new invoice
 def invoice_create(request):
     if request.method == 'POST':
         form = InvoiceForm(request.POST)
         formset = InvoiceItemFormSet(request.POST)
 
         if form.is_valid() and formset.is_valid():
+
+            submitted_totals = get_submitted_product_totals(formset)
+
             with transaction.atomic():
-                invoice = form.save()
 
-                formset.instance = invoice
-                items = formset.save(commit=False)
+                products = Product.objects.select_for_update().filter(
+                    pk__in=submitted_totals.keys()
+                )
 
-                for item in items:
-                    product = item.product
-                    product.stock -= item.quantity
-                    product.save(update_fields=['stock'])
-                    item.save()
+                products = {
+                    product.pk: product
+                    for product in products
+                }
 
-                formset.save_m2m()
+                stock_valid = True
 
-            return redirect('invoices:invoice_detail', pk=invoice.pk)
+                for product_id, quantity in submitted_totals.items():
+                    product = products.get(product_id)
+
+                    if product is None or quantity > product.stock:
+                        form.add_error(
+                            None,
+                            f'Insufficient stock for product ID {product_id}.'
+                        )
+                        stock_valid = False
+                        break
+
+                if stock_valid:
+                    invoice = form.save()
+
+                    formset.instance = invoice
+                    items = formset.save(commit=False)
+
+                    for item in items:
+                        item.save()
+
+                    formset.save_m2m()
+
+                    for product_id, quantity in submitted_totals.items():
+                        product = products[product_id]
+                        product.stock -= quantity
+                        product.save(update_fields=['stock'])
+
+                    return redirect(
+                        'invoices:invoice_detail',
+                        pk=invoice.pk
+                    )
 
     else:
         form = InvoiceForm()
         formset = InvoiceItemFormSet()
 
-    return render(request, 'invoices/invoice_form.html', {
-        'form': form,
-        'formset': formset,
-        'title': 'Create Invoice'
-    })
+    return render(
+        request,
+        'invoices/invoice_form.html',
+        {
+            'form': form,
+            'formset': formset,
+            'title': 'Create Invoice'
+        }
+    )
 
 
-
+# Display invoice details
 def invoice_detail(request, pk):
     invoice = get_object_or_404(
-        Invoice.objects.select_related('customer').prefetch_related('items__product'),
+        Invoice.objects.select_related('customer').prefetch_related(
+            'items__product'
+        ),
         pk=pk
     )
 
-    return render(request, 'invoices/invoice_detail.html', {
-        'invoice': invoice,
-        'total': invoice.grand_total
-    })
+    return render(
+        request,
+        'invoices/invoice_detail.html',
+        {
+            'invoice': invoice,
+            'total': invoice.grand_total
+        }
+    )
 
+
+# Update an existing invoice
 def invoice_update(request, pk):
     invoice = get_object_or_404(Invoice, pk=pk)
 
     if request.method == 'POST':
         form = InvoiceForm(request.POST, instance=invoice)
-        formset = InvoiceItemFormSet(request.POST, instance=invoice)
+        formset = InvoiceItemFormSet(
+            request.POST,
+            instance=invoice
+        )
 
         if form.is_valid() and formset.is_valid():
-            form.save()
-            formset.save()
 
-            return redirect('invoices:invoice_detail', pk=invoice.pk)
+            # Calculate existing product quantities
+            old_totals = {
+                item['product_id']: item['quantity']
+                for item in invoice.items.values('product_id').annotate(
+                    quantity=Sum('quantity')
+                )
+            }
+
+            # Calculate submitted product quantities
+            new_totals = get_submitted_product_totals(formset)
+
+            product_ids = set(old_totals) | set(new_totals)
+
+            # Positive change means additional stock is required.
+            # Negative change means stock should be restored.
+            stock_changes = {
+                product_id: (
+                    new_totals.get(product_id, 0)
+                    - old_totals.get(product_id, 0)
+                )
+                for product_id in product_ids
+            }
+
+            with transaction.atomic():
+
+                products = Product.objects.select_for_update().filter(
+                    pk__in=product_ids
+                )
+
+                products = {
+                    product.pk: product
+                    for product in products
+                }
+
+                stock_valid = True
+
+                for product_id, change in stock_changes.items():
+                    product = products.get(product_id)
+
+                    if product is None or change > product.stock:
+                        form.add_error(
+                            None,
+                            f'Insufficient stock for product ID {product_id}.'
+                        )
+                        stock_valid = False
+                        break
+
+                if stock_valid:
+
+                    form.save()
+
+                    items = formset.save(commit=False)
+
+                    # Delete removed invoice items
+                    for deleted_item in formset.deleted_forms:
+                        if deleted_item.instance.pk:
+                            deleted_item.instance.delete()
+
+                    # Save new and updated invoice items
+                    for item in items:
+                        item.save()
+
+                    formset.save_m2m()
+
+                    # Update product stock
+                    for product_id, change in stock_changes.items():
+                        product = products[product_id]
+                        product.stock -= change
+                        product.save(update_fields=['stock'])
+
+                    return redirect(
+                        'invoices:invoice_detail',
+                        pk=invoice.pk
+                    )
 
     else:
         form = InvoiceForm(instance=invoice)
         formset = InvoiceItemFormSet(instance=invoice)
 
-    return render(request, 'invoices/invoice_form.html', {
-        'form': form,
-        'formset': formset,
-        'title': 'Update Invoice'
-    })
+    return render(
+        request,
+        'invoices/invoice_form.html',
+        {
+            'form': form,
+            'formset': formset,
+            'title': 'Update Invoice'
+        }
+    )
 
 
+# Delete invoice and restore product stock
 def invoice_delete(request, pk):
     invoice = get_object_or_404(Invoice, pk=pk)
 
     if request.method == 'POST':
-        invoice.delete()
+
+        with transaction.atomic():
+
+            # Calculate quantities used in this invoice
+            product_totals = {
+                item['product_id']: item['quantity']
+                for item in invoice.items.values('product_id').annotate(
+                    quantity=Sum('quantity')
+                )
+            }
+
+            # Lock products before restoring stock
+            products = Product.objects.select_for_update().filter(
+                pk__in=product_totals.keys()
+            )
+
+            for product in products:
+                product.stock += product_totals[product.pk]
+                product.save(update_fields=['stock'])
+
+            invoice.delete()
+
         return redirect('invoices:invoice_list')
 
-    return render(request, 'invoices/invoice_confirm_delete.html', {
-        'invoice': invoice
-    })
-    
+    return render(
+        request,
+        'invoices/invoice_confirm_delete.html',
+        {'invoice': invoice}
+    )

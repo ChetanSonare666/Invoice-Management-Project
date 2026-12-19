@@ -27,17 +27,4 @@ class InvoiceItemForm(forms.ModelForm):
         model = InvoiceItem
         fields = ['product', 'quantity', 'unit_price']
 
-    def clean(self):
-        cleaned_data = super().clean()
 
-        product = cleaned_data.get('product')
-        quantity = cleaned_data.get('quantity')
-
-        if product and quantity:
-            if quantity > product.stock:
-                self.add_error(
-                    'quantity',
-                    f'Only {product.stock} units available in stock.'
-                )
-
-        return cleaned_data

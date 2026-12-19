@@ -79,3 +79,5 @@ class InvoiceItem(models.Model):
     @property
     def grand_total(self):
         return sum(item.total for item in self.items.all())
+
+    
