@@ -15,6 +15,20 @@ from customers.models import Customer
 from django.core.paginator import Paginator
 from django.db.models import Q
 
+from io import BytesIO
+
+from django.http import HttpResponse
+from reportlab.lib import colors
+from reportlab.lib.pagesizes import A4
+from reportlab.lib.styles import getSampleStyleSheet
+from reportlab.platypus import (
+    SimpleDocTemplate,
+    Paragraph,
+    Spacer,
+    Table,
+    TableStyle,
+)
+
 # Invoice item formset
 InvoiceItemFormSet = inlineformset_factory(
     Invoice,
@@ -350,3 +364,125 @@ def dashboard(request):
     }
 
     return render(request, 'dashboard.html', context)
+
+def invoice_pdf(request, pk):
+    invoice = get_object_or_404(
+        Invoice.objects.select_related('customer').prefetch_related(
+            'items__product'
+        ),
+        pk=pk
+    )
+
+    buffer = BytesIO()
+
+    pdf = SimpleDocTemplate(
+        buffer,
+        pagesize=A4,
+        rightMargin=40,
+        leftMargin=40,
+        topMargin=40,
+        bottomMargin=40,
+    )
+
+    styles = getSampleStyleSheet()
+    elements = []
+
+    # PDF heading
+    elements.append(
+        Paragraph("INVOICE", styles['Title'])
+    )
+    elements.append(Spacer(1, 20))
+
+    # Invoice information
+    invoice_info = [
+        ["Invoice Number:", invoice.invoice_number],
+        ["Issue Date:", str(invoice.issue_date)],
+        ["Due Date:", str(invoice.due_date)],
+        ["Status:", invoice.status],
+    ]
+
+    info_table = Table(invoice_info, colWidths=[120, 350])
+    info_table.setStyle(TableStyle([
+        ('GRID', (0, 0), (-1, -1), 0.5, colors.grey),
+        ('PADDING', (0, 0), (-1, -1), 8),
+    ]))
+
+    elements.append(info_table)
+    elements.append(Spacer(1, 20))
+
+    # Customer information
+    elements.append(
+        Paragraph("Customer Details", styles['Heading2'])
+    )
+
+    customer_info = [
+        ["Name:", invoice.customer.name],
+        ["Email:", invoice.customer.email],
+        ["Phone:", invoice.customer.phone],
+        ["Address:", invoice.customer.address],
+    ]
+
+    customer_table = Table(customer_info, colWidths=[120, 350])
+    customer_table.setStyle(TableStyle([
+        ('GRID', (0, 0), (-1, -1), 0.5, colors.grey),
+        ('PADDING', (0, 0), (-1, -1), 8),
+    ]))
+
+    elements.append(customer_table)
+    elements.append(Spacer(1, 20))
+
+    # Product details
+    elements.append(
+        Paragraph("Invoice Items", styles['Heading2'])
+    )
+
+    data = [
+        ["Product", "Quantity", "Unit Price", "Total"]
+    ]
+
+    for item in invoice.items.all():
+        data.append([
+            item.product.name,
+            str(item.quantity),
+            f"Rs. {item.unit_price}",
+            f"Rs. {item.total}",
+        ])
+
+    data.append([
+        "",
+        "",
+        "Grand Total:",
+        f"Rs. {invoice.grand_total}",
+    ])
+
+    items_table = Table(
+        data,
+        colWidths=[190, 70, 100, 110]
+    )
+
+    items_table.setStyle(TableStyle([
+        ('BACKGROUND', (0, 0), (-1, 0), colors.darkblue),
+        ('TEXTCOLOR', (0, 0), (-1, 0), colors.white),
+        ('GRID', (0, 0), (-1, -1), 0.5, colors.grey),
+        ('PADDING', (0, 0), (-1, -1), 8),
+        ('ALIGN', (1, 1), (-1, -1), 'CENTER'),
+        ('BACKGROUND', (0, -1), (-1, -1), colors.lightgrey),
+    ]))
+
+    elements.append(items_table)
+
+    # Generate PDF
+    pdf.build(elements)
+
+    buffer.seek(0)
+
+    response = HttpResponse(
+        buffer.getvalue(),
+        content_type='application/pdf'
+    )
+
+    response['Content-Disposition'] = (
+        f'attachment; filename="invoice_{invoice.invoice_number}.pdf"'
+    )
+
+    return response

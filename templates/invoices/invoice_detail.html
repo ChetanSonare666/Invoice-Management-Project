@@ -9,6 +9,14 @@
 <p>Due Date: {{ invoice.due_date }}</p>
 <p>Status: {{ invoice.status }}</p>
 
+<h1>Invoice Details</h1>
+
+<a href="{% url 'invoices:invoice_update' invoice.pk %}">Edit</a>
+
+<a href="{% url 'invoices:invoice_delete' invoice.pk %}">Delete</a>
+
+<a href="{% url 'invoices:invoice_pdf' invoice.pk %}">Download PDF</a>
+
 <h3>Invoice Items</h3>
 
 <table border="1" cellpadding="10">
