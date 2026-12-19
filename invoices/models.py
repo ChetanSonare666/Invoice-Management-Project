@@ -1,3 +1,4 @@
+
 from django.core.exceptions import ValidationError
 from django.db import models
 
@@ -25,7 +26,6 @@ class Invoice(models.Model):
     )
 
     issue_date = models.DateField()
-
     due_date = models.DateField()
 
     status = models.CharField(
@@ -38,11 +38,24 @@ class Invoice(models.Model):
 
     def clean(self):
         super().clean()
-        if self.issue_date and self.due_date and self.due_date < self.issue_date:
-            raise ValidationError({'due_date': 'Due date cannot be earlier than issue date.'})
+
+        if (
+            self.issue_date
+            and self.due_date
+            and self.due_date < self.issue_date
+        ):
+            raise ValidationError({
+                'due_date': 'Due date cannot be earlier than issue date.'
+            })
 
     def __str__(self):
         return self.invoice_number
+
+    @property
+    def grand_total(self):
+        return sum(
+            item.total for item in self.items.all()
+        )
 
 
 class InvoiceItem(models.Model):
@@ -53,19 +66,29 @@ class InvoiceItem(models.Model):
         related_name='items'
     )
 
-    product = models.ForeignKey(Product, on_delete=models.PROTECT)
+    product = models.ForeignKey(
+        Product,
+        on_delete=models.PROTECT
+    )
 
     quantity = models.PositiveIntegerField(default=1)
 
-    unit_price = models.DecimalField(max_digits=10, decimal_places=2)
+    unit_price = models.DecimalField(
+        max_digits=10,
+        decimal_places=2
+    )
 
     def clean(self):
         super().clean()
+
         errors = {}
+
         if self.quantity is not None and self.quantity < 1:
             errors['quantity'] = 'Quantity must be at least 1.'
+
         if self.unit_price is not None and self.unit_price < 0:
             errors['unit_price'] = 'Unit price cannot be negative.'
+
         if errors:
             raise ValidationError(errors)
 
@@ -75,9 +98,3 @@ class InvoiceItem(models.Model):
 
     def __str__(self):
         return f"{self.product.name} - {self.quantity}"
-
-    @property
-    def grand_total(self):
-        return sum(item.total for item in self.items.all())
-
-    

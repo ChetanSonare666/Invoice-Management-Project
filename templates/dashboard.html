@@ -1,0 +1,119 @@
+
+{% extends 'base.html' %}
+
+{% block content %}
+
+<h1>Dashboard</h1>
+<p>Welcome to Invoice Management System.</p>
+
+<hr>
+
+<h2>Business Overview</h2>
+
+<div style="display: flex; flex-wrap: wrap; gap: 20px;">
+
+    <div style="padding: 20px; border: 1px solid #ccc;">
+        <h3>Total Customers</h3>
+        <h2>{{ total_customers }}</h2>
+    </div>
+
+    <div style="padding: 20px; border: 1px solid #ccc;">
+        <h3>Total Products</h3>
+        <h2>{{ total_products }}</h2>
+    </div>
+
+    <div style="padding: 20px; border: 1px solid #ccc;">
+        <h3>Total Invoices</h3>
+        <h2>{{ total_invoices }}</h2>
+    </div>
+
+    <div style="padding: 20px; border: 1px solid #ccc;">
+        <h3>Paid Revenue</h3>
+        <h2>₹{{ total_revenue|floatformat:2 }}</h2>
+    </div>
+
+</div>
+
+<hr>
+
+<h2>Invoice Status</h2>
+
+<table border="1" cellpadding="10">
+    <tr>
+        <th>Status</th>
+        <th>Total</th>
+    </tr>
+
+    <tr>
+        <td>Paid</td>
+        <td>{{ paid_invoices }}</td>
+    </tr>
+
+    <tr>
+        <td>Pending</td>
+        <td>{{ pending_invoices }}</td>
+    </tr>
+
+    <tr>
+        <td>Overdue</td>
+        <td>{{ overdue_invoices }}</td>
+    </tr>
+</table>
+
+<hr>
+
+<h2>Recent Invoices</h2>
+
+<table border="1" cellpadding="10">
+    <tr>
+        <th>Invoice Number</th>
+        <th>Customer</th>
+        <th>Issue Date</th>
+        <th>Status</th>
+        <th>Action</th>
+    </tr>
+
+    {% for invoice in recent_invoices %}
+    <tr>
+        <td>{{ invoice.invoice_number }}</td>
+        <td>{{ invoice.customer.name }}</td>
+        <td>{{ invoice.issue_date }}</td>
+        <td>{{ invoice.status }}</td>
+        <td>
+            <a href="{% url 'invoices:invoice_detail' invoice.pk %}">
+                View
+            </a>
+        </td>
+    </tr>
+
+    {% empty %}
+    <tr>
+        <td colspan="5">No invoices available.</td>
+    </tr>
+    {% endfor %}
+</table>
+
+<hr>
+
+<h2>Low Stock Products</h2>
+
+<table border="1" cellpadding="10">
+    <tr>
+        <th>Product Name</th>
+        <th>Available Stock</th>
+    </tr>
+
+    {% for product in low_stock_products %}
+    <tr>
+        <td>{{ product.name }}</td>
+        <td>{{ product.stock }}</td>
+    </tr>
+
+    {% empty %}
+    <tr>
+        <td colspan="2">No low-stock products.</td>
+    </tr>
+    {% endfor %}
+</table>
+
+{% endblock %}

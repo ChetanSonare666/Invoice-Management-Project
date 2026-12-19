@@ -10,6 +10,7 @@ from .models import Invoice, InvoiceItem
 from .forms import InvoiceForm, InvoiceItemForm
 from products.models import Product
 
+from customers.models import Customer
 
 # Invoice item formset
 InvoiceItemFormSet = inlineformset_factory(
@@ -277,3 +278,50 @@ def invoice_delete(request, pk):
         'invoices/invoice_confirm_delete.html',
         {'invoice': invoice}
     )
+
+
+
+def dashboard(request):
+
+    # Basic statistics
+    total_customers = Customer.objects.count()
+    total_products = Product.objects.count()
+    total_invoices = Invoice.objects.count()
+
+    # Invoice status statistics
+    paid_invoices = Invoice.objects.filter(status='Paid').count()
+    pending_invoices = Invoice.objects.filter(status='Pending').count()
+    overdue_invoices = Invoice.objects.filter(status='Overdue').count()
+
+    # Calculate total revenue from paid invoices
+    paid_invoice_objects = Invoice.objects.filter(
+        status='Paid'
+    ).prefetch_related('items')
+
+    total_revenue = sum(
+        invoice.grand_total for invoice in paid_invoice_objects
+    )
+
+    # Recent invoices
+    recent_invoices = Invoice.objects.select_related(
+        'customer'
+    ).order_by('-created_at')[:5]
+
+    # Products with low stock (5 or fewer)
+    low_stock_products = Product.objects.filter(
+        stock__lte=5
+    ).order_by('stock')
+
+    context = {
+        'total_customers': total_customers,
+        'total_products': total_products,
+        'total_invoices': total_invoices,
+        'total_revenue': total_revenue,
+        'paid_invoices': paid_invoices,
+        'pending_invoices': pending_invoices,
+        'overdue_invoices': overdue_invoices,
+        'recent_invoices': recent_invoices,
+        'low_stock_products': low_stock_products,
+    }
+
+    return render(request, 'dashboard.html', context)
