@@ -3,15 +3,29 @@ from django.db.models.deletion import ProtectedError
 from django.shortcuts import render, redirect, get_object_or_404
 from .models import Customer
 from .forms import CustomerForm
-
+from django.core.paginator import Paginator
+from django.db.models import Q
 
 def customer_list(request):
-    customers = Customer.objects.all().order_by('-id')
+    query = request.GET.get('q', '')
+
+    customers = Customer.objects.all().order_by('-created_at')
+
+    if query:
+        customers = customers.filter(
+            Q(name__icontains=query) |
+            Q(email__icontains=query) |
+            Q(phone__icontains=query)
+        )
+
+    paginator = Paginator(customers, 10)
+    page_number = request.GET.get('page')
+    page_obj = paginator.get_page(page_number)
 
     return render(request, 'customers/customer_list.html', {
-        'customers': customers
+        'page_obj': page_obj,
+        'query': query,
     })
-
 
 def customer_create(request):
     if request.method == 'POST':

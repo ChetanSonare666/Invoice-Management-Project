@@ -1,3 +1,4 @@
+
 {% extends 'base.html' %}
 
 {% block title %}Customers{% endblock %}
@@ -11,6 +12,18 @@
 </a>
 
 <div class="table-wrapper">
+
+<form method="GET">
+    <input
+        type="text"
+        name="q"
+        placeholder="Search customers..."
+        value="{{ query }}"
+    >
+    <button type="submit">Search</button>
+    <a href="{% url 'customers:customer_list' %}">Clear</a>
+</form>
+
 <table>
     <thead>
         <tr>
@@ -23,6 +36,33 @@
     </thead>
 
     <tbody>
+<div>
+    {% if page_obj.has_previous %}
+        <a href="?q={{ query }}&page=1">First</a>
+        <a href="?q={{ query }}&page={{ page_obj.previous_page_number }}">
+            Previous
+        </a>
+    {% endif %}
+
+    Page {{ page_obj.number }} of {{ page_obj.paginator.num_pages }}
+
+    {% if page_obj.has_next %}
+        <a href="?q={{ query }}&page={{ page_obj.next_page_number }}">
+            Next
+        </a>
+        <a href="?q={{ query }}&page={{ page_obj.paginator.num_pages }}">
+            Last
+        </a>
+    {% endif %}
+</div>
+
+{% for customer in page_obj %}
+    <!-- Keep your existing customer table row here -->
+{% empty %}
+    <tr>
+        <td colspan="5">No customers found.</td>
+    </tr>
+{% endfor %}
 
         {% for customer in customers %}
 
