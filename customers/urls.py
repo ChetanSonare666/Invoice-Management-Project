@@ -11,4 +11,6 @@ urlpatterns = [
     path('edit/<int:pk>/', views.customer_update, name='customer_update'),
 
     path('delete/<int:pk>/', views.customer_delete, name='customer_delete'),
+
+    path('register/', views.register, name='register'),
 ]

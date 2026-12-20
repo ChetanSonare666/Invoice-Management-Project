@@ -5,6 +5,9 @@ from .models import Customer
 from .forms import CustomerForm
 from django.core.paginator import Paginator
 from django.db.models import Q
+from django.contrib.auth import login
+from .forms import RegistrationForm
+
 
 def customer_list(request):
     query = request.GET.get('q', '')
@@ -79,4 +82,19 @@ def customer_delete(request, pk):
 
     return render(request, 'customers/customer_confirm_delete.html', {
         'customer': customer
+    })
+
+def register(request):
+    if request.method == 'POST':
+        form = RegistrationForm(request.POST)
+
+        if form.is_valid():
+            user = form.save()
+            login(request, user)
+            return redirect('dashboard')
+    else:
+        form = RegistrationForm()
+
+    return render(request, 'registration/register.html', {
+        'form': form
     })
