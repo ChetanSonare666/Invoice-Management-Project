@@ -1,4 +1,4 @@
-
+from django.contrib.auth.decorators import user_passes_test
 from django.contrib import messages
 from django.contrib.auth import login
 from django.contrib.auth.decorators import login_required
@@ -10,8 +10,13 @@ from django.shortcuts import render, redirect, get_object_or_404
 from .models import Customer
 from .forms import CustomerForm, RegistrationForm
 
+def staff_required(view_func):
+    return user_passes_test(
+        lambda user: user.is_authenticated and user.is_staff
+    )(view_func)
 
 @login_required
+@staff_required
 def customer_list(request):
     query = request.GET.get('q', '')
 
@@ -34,6 +39,7 @@ def customer_list(request):
 
 
 @login_required
+@staff_required
 def customer_create(request):
     if request.method == 'POST':
         form = CustomerForm(request.POST)
@@ -52,6 +58,7 @@ def customer_create(request):
 
 
 @login_required
+@staff_required
 def customer_update(request, pk):
     customer = get_object_or_404(Customer, pk=pk)
 
@@ -72,6 +79,7 @@ def customer_update(request, pk):
 
 
 @login_required
+@staff_required
 def customer_delete(request, pk):
     customer = get_object_or_404(Customer, pk=pk)
 

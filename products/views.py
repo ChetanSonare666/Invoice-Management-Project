@@ -7,9 +7,14 @@ from django.shortcuts import render, redirect, get_object_or_404
 
 from .forms import ProductForm
 from .models import Product
-
+from django.contrib.auth.decorators import user_passes_test
+def staff_required(view_func):
+    return user_passes_test(
+        lambda user: user.is_authenticated and user.is_staff
+    )(view_func)
 
 @login_required
+@staff_required
 def product_list(request):
     query = request.GET.get('q', '')
 
@@ -31,6 +36,7 @@ def product_list(request):
 
 
 @login_required
+@staff_required
 def product_create(request):
     if request.method == 'POST':
         form = ProductForm(request.POST)
@@ -49,6 +55,7 @@ def product_create(request):
 
 
 @login_required
+@staff_required
 def product_update(request, pk):
     product = get_object_or_404(Product, pk=pk)
 
@@ -69,6 +76,7 @@ def product_update(request, pk):
 
 
 @login_required
+@staff_required
 def product_delete(request, pk):
     product = get_object_or_404(Product, pk=pk)
 

@@ -30,6 +30,12 @@ from reportlab.platypus import (
 
 from django.contrib.auth.decorators import login_required
 
+from django.contrib.auth.decorators import user_passes_test
+
+def staff_required(view_func):
+    return user_passes_test(
+        lambda user: user.is_authenticated and user.is_staff
+    )(view_func)
 # Invoice item formset
 InvoiceItemFormSet = inlineformset_factory(
     Invoice,
@@ -61,6 +67,7 @@ def get_submitted_product_totals(formset):
 
 # Display all invoices
 @login_required
+@staff_required
 def invoice_list(request):
     query = request.GET.get('q', '')
     status = request.GET.get('status', '')
@@ -95,6 +102,7 @@ def invoice_list(request):
 
 # Create a new invoice
 @login_required
+@staff_required
 def invoice_create(request):
     if request.method == 'POST':
         form = InvoiceForm(request.POST)
@@ -166,6 +174,7 @@ def invoice_create(request):
 
 # Display invoice details
 @login_required
+@staff_required
 def invoice_detail(request, pk):
     invoice = get_object_or_404(
         Invoice.objects.select_related('customer').prefetch_related(
@@ -186,6 +195,7 @@ def invoice_detail(request, pk):
 
 # Update an existing invoice
 @login_required
+@staff_required
 def invoice_update(request, pk):
     invoice = get_object_or_404(Invoice, pk=pk)
 
@@ -293,6 +303,7 @@ def invoice_update(request, pk):
 
 # Delete invoice and restore product stock
 @login_required
+@staff_required
 def invoice_delete(request, pk):
     invoice = get_object_or_404(Invoice, pk=pk)
 
@@ -333,6 +344,7 @@ def invoice_delete(request, pk):
     )
 
 @login_required
+@staff_required
 def dashboard(request):
 
     # Basic statistics
@@ -372,6 +384,7 @@ def dashboard(request):
 
 
 @login_required
+@staff_required
 def invoice_pdf(request, pk):
     invoice = get_object_or_404(Invoice.objects.select_related('customer').prefetch_related('items__product'),pk=pk)
 
