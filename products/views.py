@@ -1,11 +1,15 @@
 from django.contrib import messages
-from django.db.models.deletion import ProtectedError
-from django.shortcuts import render, redirect, get_object_or_404
-from .models import Product
-from .forms import ProductForm
+from django.contrib.auth.decorators import login_required
 from django.core.paginator import Paginator
 from django.db.models import Q
+from django.db.models.deletion import ProtectedError
+from django.shortcuts import render, redirect, get_object_or_404
 
+from .forms import ProductForm
+from .models import Product
+
+
+@login_required
 def product_list(request):
     query = request.GET.get('q', '')
 
@@ -26,6 +30,7 @@ def product_list(request):
     })
 
 
+@login_required
 def product_create(request):
     if request.method == 'POST':
         form = ProductForm(request.POST)
@@ -43,6 +48,7 @@ def product_create(request):
     })
 
 
+@login_required
 def product_update(request, pk):
     product = get_object_or_404(Product, pk=pk)
 
@@ -62,6 +68,7 @@ def product_update(request, pk):
     })
 
 
+@login_required
 def product_delete(request, pk):
     product = get_object_or_404(Product, pk=pk)
 

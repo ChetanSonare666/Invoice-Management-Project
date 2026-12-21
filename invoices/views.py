@@ -1,4 +1,3 @@
-
 from collections import defaultdict
 
 from django.shortcuts import render, redirect, get_object_or_404
@@ -28,6 +27,8 @@ from reportlab.platypus import (
     Table,
     TableStyle,
 )
+
+from django.contrib.auth.decorators import login_required
 
 # Invoice item formset
 InvoiceItemFormSet = inlineformset_factory(
@@ -59,6 +60,7 @@ def get_submitted_product_totals(formset):
 
 
 # Display all invoices
+@login_required
 def invoice_list(request):
     query = request.GET.get('q', '')
     status = request.GET.get('status', '')
@@ -92,6 +94,7 @@ def invoice_list(request):
 
 
 # Create a new invoice
+@login_required
 def invoice_create(request):
     if request.method == 'POST':
         form = InvoiceForm(request.POST)
@@ -162,6 +165,7 @@ def invoice_create(request):
 
 
 # Display invoice details
+@login_required
 def invoice_detail(request, pk):
     invoice = get_object_or_404(
         Invoice.objects.select_related('customer').prefetch_related(
@@ -181,6 +185,7 @@ def invoice_detail(request, pk):
 
 
 # Update an existing invoice
+@login_required
 def invoice_update(request, pk):
     invoice = get_object_or_404(Invoice, pk=pk)
 
@@ -193,30 +198,33 @@ def invoice_update(request, pk):
 
         if form.is_valid() and formset.is_valid():
 
-            # Calculate existing product quantities
-            old_totals = {
-                item['product_id']: item['quantity']
-                for item in invoice.items.values('product_id').annotate(
-                    quantity=Sum('quantity')
-                )
-            }
-
-            # Calculate submitted product quantities
-            new_totals = get_submitted_product_totals(formset)
-
-            product_ids = set(old_totals) | set(new_totals)
-
-            # Positive change means additional stock is required.
-            # Negative change means stock should be restored.
-            stock_changes = {
-                product_id: (
-                    new_totals.get(product_id, 0)
-                    - old_totals.get(product_id, 0)
-                )
-                for product_id in product_ids
-            }
-
             with transaction.atomic():
+
+                # Lock the invoice so two edits can't adjust stock twice
+                Invoice.objects.select_for_update().get(pk=invoice.pk)
+
+                # Calculate existing product quantities
+                old_totals = {
+                    item['product_id']: item['total_quantity']
+                    for item in invoice.items.values('product_id').annotate(
+                        total_quantity=Sum('quantity')
+                    ).order_by()
+                }
+
+                # Calculate submitted product quantities
+                new_totals = get_submitted_product_totals(formset)
+
+                product_ids = set(old_totals) | set(new_totals)
+
+                # Positive change means additional stock is required.
+                # Negative change means stock should be restored.
+                stock_changes = {
+                    product_id: (
+                        new_totals.get(product_id, 0)
+                        - old_totals.get(product_id, 0)
+                    )
+                    for product_id in product_ids
+                }
 
                 products = Product.objects.select_for_update().filter(
                     pk__in=product_ids
@@ -232,7 +240,7 @@ def invoice_update(request, pk):
                 for product_id, change in stock_changes.items():
                     product = products.get(product_id)
 
-                    if product is None or change > product.stock:
+                    if product is None or (change > 0 and change > product.stock):
                         form.add_error(
                             None,
                             f'Insufficient stock for product ID {product_id}.'
@@ -284,6 +292,7 @@ def invoice_update(request, pk):
 
 
 # Delete invoice and restore product stock
+@login_required
 def invoice_delete(request, pk):
     invoice = get_object_or_404(Invoice, pk=pk)
 
@@ -291,12 +300,17 @@ def invoice_delete(request, pk):
 
         with transaction.atomic():
 
+            # Lock the invoice so a double submit can't restore stock twice
+            invoice = get_object_or_404(
+                Invoice.objects.select_for_update(), pk=pk
+            )
+
             # Calculate quantities used in this invoice
             product_totals = {
-                item['product_id']: item['quantity']
+                item['product_id']: item['total_quantity']
                 for item in invoice.items.values('product_id').annotate(
-                    quantity=Sum('quantity')
-                )
+                    total_quantity=Sum('quantity')
+                ).order_by()
             }
 
             # Lock products before restoring stock
@@ -318,8 +332,7 @@ def invoice_delete(request, pk):
         {'invoice': invoice}
     )
 
-
-
+@login_required
 def dashboard(request):
 
     # Basic statistics
@@ -333,23 +346,15 @@ def dashboard(request):
     overdue_invoices = Invoice.objects.filter(status='Overdue').count()
 
     # Calculate total revenue from paid invoices
-    paid_invoice_objects = Invoice.objects.filter(
-        status='Paid'
-    ).prefetch_related('items')
+    paid_invoice_objects = Invoice.objects.filter(status='Paid').prefetch_related('items')
 
-    total_revenue = sum(
-        invoice.grand_total for invoice in paid_invoice_objects
-    )
+    total_revenue = sum(invoice.grand_total for invoice in paid_invoice_objects)
 
     # Recent invoices
-    recent_invoices = Invoice.objects.select_related(
-        'customer'
-    ).order_by('-created_at')[:5]
+    recent_invoices = Invoice.objects.select_related('customer').order_by('-created_at')[:5]
 
     # Products with low stock (5 or fewer)
-    low_stock_products = Product.objects.filter(
-        stock__lte=5
-    ).order_by('stock')
+    low_stock_products = Product.objects.filter(stock__lte=5).order_by('stock')
 
     context = {
         'total_customers': total_customers,
@@ -365,13 +370,10 @@ def dashboard(request):
 
     return render(request, 'dashboard.html', context)
 
+
+@login_required
 def invoice_pdf(request, pk):
-    invoice = get_object_or_404(
-        Invoice.objects.select_related('customer').prefetch_related(
-            'items__product'
-        ),
-        pk=pk
-    )
+    invoice = get_object_or_404(Invoice.objects.select_related('customer').prefetch_related('items__product'),pk=pk)
 
     buffer = BytesIO()
 
