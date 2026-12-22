@@ -1,62 +1,174 @@
+
 {% extends 'base.html' %}
+
+{% block title %}Products | Invoice Management{% endblock %}
 
 {% block content %}
 
-<h1>Products</h1>
+<!-- Page Header -->
+<div class="d-flex justify-content-between align-items-center flex-wrap gap-2 mb-4">
+    <div>
+        <h2 class="fw-bold mb-1">Product Management</h2>
+        <p class="text-muted mb-0">Manage your products, prices and inventory.</p>
+    </div>
 
-<a href="{% url 'products:product_create' %}">Add Product</a>
+    {% if user.is_staff %}
+    <a href="{% url 'products:product_create' %}" class="btn btn-primary">
+        + Add Product
+    </a>
+    {% endif %}
+</div>
 
-<form method="GET">
-    <input
-        type="text"
-        name="q"
-        placeholder="Search products..."
-        value="{{ query }}"
-    >
-    <button type="submit">Search</button>
-    <a href="{% url 'products:product_list' %}">Clear</a>
-</form>
+<!-- Search -->
+<div class="card p-3 mb-4">
+    <form method="GET" class="row g-2">
 
-<table border="1" cellpadding="10">
-    <tr>
-        <th>Name</th>
-        <th>Description</th>
-        <th>Price</th>
-        <th>Stock</th>
-        <th>Actions</th>
-    </tr>
+        <div class="col-md-9">
+            <input
+                type="text"
+                name="q"
+                class="form-control"
+                placeholder="Search products by name or description..."
+                value="{{ query|default:'' }}"
+            >
+        </div>
 
-    {% for product in page_obj %}
-    <tr>
-        <td>{{ product.name }}</td>
-        <td>{{ product.description }}</td>
-        <td>₹{{ product.price }}</td>
-        <td>{{ product.stock }}</td>
-        <td>
-            <a href="{% url 'products:product_update' product.pk %}">Edit</a>
-            |
-            <a href="{% url 'products:product_delete' product.pk %}">Delete</a>
-        </td>
-    </tr>
-    {% empty %}
-    <tr>
-        <td colspan="5">No products found.</td>
-    </tr>
-    {% endfor %}
-</table>
+        <div class="col-md-3 d-flex gap-2">
+            <button type="submit" class="btn btn-primary flex-grow-1">
+                Search
+            </button>
 
-<div>
-    {% if page_obj.has_previous %}
-        <a href="?q={{ query }}&page=1">First</a>
-        <a href="?q={{ query }}&page={{ page_obj.previous_page_number }}">Previous</a>
+            <a href="{% url 'products:product_list' %}"
+               class="btn btn-outline-secondary">
+                Clear
+            </a>
+        </div>
+
+    </form>
+</div>
+
+<!-- Product Table -->
+<div class="card p-3">
+
+    <h5 class="fw-bold mb-3">Product Records</h5>
+
+    <div class="table-responsive">
+        <table class="table table-hover align-middle">
+
+            <thead class="table-light">
+                <tr>
+                    <th>Product Name</th>
+                    <th>Description</th>
+                    <th>Price</th>
+                    <th>Available Stock</th>
+                    <th>Actions</th>
+                </tr>
+            </thead>
+
+            <tbody>
+
+                {% for product in page_obj %}
+                <tr>
+                    <td class="fw-semibold">{{ product.name }}</td>
+
+                    <td>
+                        {{ product.description|default:"No description"|truncatechars:50 }}
+                    </td>
+
+                    <td class="fw-semibold">
+                        ₹{{ product.price|floatformat:2 }}
+                    </td>
+
+                    <td>
+                        {% if product.stock <= 5 %}
+                            <span class="badge bg-danger">
+                                {{ product.stock }} units
+                            </span>
+                        {% else %}
+                            <span class="badge bg-success">
+                                {{ product.stock }} units
+                            </span>
+                        {% endif %}
+                    </td>
+
+                    <td>
+                        {% if user.is_staff %}
+                        <div class="d-flex gap-2">
+                            <a href="{% url 'products:product_update' product.pk %}"
+                               class="btn btn-sm btn-outline-primary">
+                                Edit
+                            </a>
+
+                            <a href="{% url 'products:product_delete' product.pk %}"
+                               class="btn btn-sm btn-outline-danger">
+                                Delete
+                            </a>
+                        </div>
+                        {% else %}
+                            <span class="text-muted">View only</span>
+                        {% endif %}
+                    </td>
+                </tr>
+
+                {% empty %}
+                <tr>
+                    <td colspan="5" class="text-center text-muted py-4">
+                        No products found.
+                    </td>
+                </tr>
+                {% endfor %}
+
+            </tbody>
+        </table>
+    </div>
+
+    <!-- Pagination -->
+    {% if page_obj.has_other_pages %}
+    <nav aria-label="Product pagination">
+        <ul class="pagination justify-content-center mb-0">
+
+            {% if page_obj.has_previous %}
+            <li class="page-item">
+                <a class="page-link"
+                   href="?q={{ query|urlencode }}&page=1">
+                    First
+                </a>
+            </li>
+
+            <li class="page-item">
+                <a class="page-link"
+                   href="?q={{ query|urlencode }}&page={{ page_obj.previous_page_number }}">
+                    Previous
+                </a>
+            </li>
+            {% endif %}
+
+            <li class="page-item active">
+                <span class="page-link">
+                    {{ page_obj.number }} / {{ page_obj.paginator.num_pages }}
+                </span>
+            </li>
+
+            {% if page_obj.has_next %}
+            <li class="page-item">
+                <a class="page-link"
+                   href="?q={{ query|urlencode }}&page={{ page_obj.next_page_number }}">
+                    Next
+                </a>
+            </li>
+
+            <li class="page-item">
+                <a class="page-link"
+                   href="?q={{ query|urlencode }}&page={{ page_obj.paginator.num_pages }}">
+                    Last
+                </a>
+            </li>
+            {% endif %}
+
+        </ul>
+    </nav>
     {% endif %}
 
-    Page {{ page_obj.number }} of {{ page_obj.paginator.num_pages }}
-
-    {% if page_obj.has_next %}
-        <a href="?q={{ query }}&page={{ page_obj.next_page_number }}">Next</a>
-        <a href="?q={{ query }}&page={{ page_obj.paginator.num_pages }}">Last</a>
-    {% endif %}
 </div>
 
 {% endblock %}
