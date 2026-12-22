@@ -4,10 +4,12 @@ from django.core.paginator import Paginator
 from django.db.models import Q
 from django.db.models.deletion import ProtectedError
 from django.shortcuts import render, redirect, get_object_or_404
-
 from .forms import ProductForm
 from .models import Product
 from django.contrib.auth.decorators import user_passes_test
+from config.decorators import staff_required
+
+
 def staff_required(view_func):
     return user_passes_test(
         lambda user: user.is_authenticated and user.is_staff

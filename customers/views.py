@@ -9,6 +9,7 @@ from django.shortcuts import render, redirect, get_object_or_404
 
 from .models import Customer
 from .forms import CustomerForm, RegistrationForm
+from config.decorators import staff_required
 
 def staff_required(view_func):
     return user_passes_test(
