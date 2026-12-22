@@ -1,49 +1,185 @@
 
 {% extends 'base.html' %}
 
+{% block title %}Invoice {{ invoice.invoice_number }} | Invoice Management{% endblock %}
+
 {% block content %}
-<h2>Invoice: {{ invoice.invoice_number }}</h2>
 
-<p>Customer: {{ invoice.customer.name }}</p>
-<p>Issue Date: {{ invoice.issue_date }}</p>
-<p>Due Date: {{ invoice.due_date }}</p>
-<p>Status: {{ invoice.status }}</p>
+<!-- Page Header -->
+<div class="d-flex justify-content-between align-items-center flex-wrap gap-2 mb-4">
 
-<h1>Invoice Details</h1>
+    <div>
+        <h2 class="fw-bold mb-1">
+            Invoice #{{ invoice.invoice_number }}
+        </h2>
+        <p class="text-muted mb-0">Invoice details and billing information.</p>
+    </div>
 
-<a href="{% url 'invoices:invoice_update' invoice.pk %}">Edit</a>
+    <div class="d-flex flex-wrap gap-2">
 
-<a href="{% url 'invoices:invoice_delete' invoice.pk %}">Delete</a>
+        <a href="{% url 'invoices:invoice_pdf' invoice.pk %}"
+           class="btn btn-success">
+            Download PDF
+        </a>
 
-<a href="{% url 'invoices:invoice_pdf' invoice.pk %}">Download PDF</a>
+        {% if user.is_staff %}
+        <a href="{% url 'invoices:invoice_update' invoice.pk %}"
+           class="btn btn-outline-primary">
+            Edit Invoice
+        </a>
 
-<h3>Invoice Items</h3>
+        <a href="{% url 'invoices:invoice_delete' invoice.pk %}"
+           class="btn btn-outline-danger">
+            Delete Invoice
+        </a>
+        {% endif %}
 
-<table border="1" cellpadding="10">
-    <tr>
-        <th>Product</th>
-        <th>Quantity</th>
-        <th>Unit Price</th>
-        <th>Total</th>
-    </tr>
+    </div>
 
-    {% for item in invoice.items.all %}
-    <tr>
-        <td>{{ item.product.name }}</td>
-        <td>{{ item.quantity }}</td>
-        <td>{{ item.unit_price }}</td>
-        <td>{{ item.total }}</td>
-    </tr>
-    {% empty %}
-    <tr>
-        <td colspan="4">No products added yet.</td>
-    </tr>
-    {% endfor %}
-</table>
+</div>
 
-<h3>Grand Total: ₹{{ invoice.grand_total }}</h3>
+<!-- Invoice Information -->
+<div class="row g-3 mb-4">
 
-<a href="{% url 'invoices:invoice_update' invoice.pk %}">Edit Invoice</a>
-<a href="{% url 'invoices:invoice_delete' invoice.pk %}">Delete Invoice</a>
+    <div class="col-md-6">
+        <div class="card p-4 h-100">
+
+            <h5 class="fw-bold mb-3">Customer Information</h5>
+
+            <p class="mb-2">
+                <strong>Name:</strong> {{ invoice.customer.name }}
+            </p>
+
+            <p class="mb-2">
+                <strong>Email:</strong> {{ invoice.customer.email }}
+            </p>
+
+            <p class="mb-2">
+                <strong>Phone:</strong> {{ invoice.customer.phone }}
+            </p>
+
+            <p class="mb-0">
+                <strong>Address:</strong> {{ invoice.customer.address }}
+            </p>
+
+        </div>
+    </div>
+
+    <div class="col-md-6">
+        <div class="card p-4 h-100">
+
+            <h5 class="fw-bold mb-3">Invoice Information</h5>
+
+            <p class="mb-2">
+                <strong>Invoice Number:</strong>
+                {{ invoice.invoice_number }}
+            </p>
+
+            <p class="mb-2">
+                <strong>Issue Date:</strong>
+                {{ invoice.issue_date }}
+            </p>
+
+            <p class="mb-2">
+                <strong>Due Date:</strong>
+                {{ invoice.due_date }}
+            </p>
+
+            <p class="mb-0">
+                <strong>Status:</strong>
+
+                {% if invoice.status == 'Paid' %}
+                    <span class="badge bg-success">Paid</span>
+                {% elif invoice.status == 'Pending' %}
+                    <span class="badge bg-warning text-dark">Pending</span>
+                {% else %}
+                    <span class="badge bg-danger">Overdue</span>
+                {% endif %}
+
+            </p>
+
+        </div>
+    </div>
+
+</div>
+
+<!-- Invoice Items -->
+<div class="card p-4 mb-4">
+
+    <h5 class="fw-bold mb-3">Invoice Items</h5>
+
+    <div class="table-responsive">
+
+        <table class="table table-hover align-middle">
+
+            <thead class="table-light">
+                <tr>
+                    <th>#</th>
+                    <th>Product</th>
+                    <th>Quantity</th>
+                    <th>Unit Price</th>
+                    <th class="text-end">Total</th>
+                </tr>
+            </thead>
+
+            <tbody>
+
+                {% for item in invoice.items.all %}
+
+                <tr>
+                    <td>{{ forloop.counter }}</td>
+
+                    <td class="fw-semibold">
+                        {{ item.product.name }}
+                    </td>
+
+                    <td>{{ item.quantity }}</td>
+
+                    <td>
+                        ₹{{ item.unit_price|floatformat:2 }}
+                    </td>
+
+                    <td class="text-end fw-semibold">
+                        ₹{{ item.total|floatformat:2 }}
+                    </td>
+                </tr>
+
+                {% empty %}
+
+                <tr>
+                    <td colspan="5" class="text-center text-muted py-4">
+                        No products added yet.
+                    </td>
+                </tr>
+
+                {% endfor %}
+
+            </tbody>
+
+        </table>
+
+    </div>
+
+    <!-- Grand Total -->
+    <div class="d-flex justify-content-end mt-3">
+
+        <div class="bg-light rounded p-3 text-end">
+            <p class="text-muted mb-1">Grand Total</p>
+
+            <h3 class="fw-bold text-success mb-0">
+                ₹{{ invoice.grand_total|floatformat:2 }}
+            </h3>
+        </div>
+
+    </div>
+
+</div>
+
+<div class="text-end">
+    <a href="{% url 'invoices:invoice_list' %}"
+       class="btn btn-outline-secondary">
+        Back to Invoices
+    </a>
+</div>
 
 {% endblock %}
