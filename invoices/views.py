@@ -382,7 +382,8 @@ def dashboard(request):
         'low_stock_products': low_stock_products,
     }
 
-    return render(request, 'dashboard.html', context)
+    return render(request, 'invoices/dashboard.html', context)
+    
 
 
 @login_required
