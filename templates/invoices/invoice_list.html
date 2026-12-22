@@ -1,101 +1,209 @@
+
 {% extends 'base.html' %}
+
+{% block title %}Invoices | Invoice Management{% endblock %}
 
 {% block content %}
 
-<h1>Invoices</h1>
+<!-- Page Header -->
+<div class="d-flex justify-content-between align-items-center flex-wrap gap-2 mb-4">
+    <div>
+        <h2 class="fw-bold mb-1">Invoice Management</h2>
+        <p class="text-muted mb-0">Manage and track your invoices.</p>
+    </div>
 
-<a href="{% url 'invoices:invoice_create' %}">Create Invoice</a>
-
-<form method="GET">
-
-    <input
-        type="text"
-        name="q"
-        placeholder="Search invoice or customer..."
-        value="{{ query }}"
-    >
-
-    <select name="status">
-        <option value="">All Status</option>
-
-        <option value="Pending" {% if status == 'Pending' %}selected{% endif %}>
-            Pending
-        </option>
-
-        <option value="Paid" {% if status == 'Paid' %}selected{% endif %}>
-            Paid
-        </option>
-
-        <option value="Overdue" {% if status == 'Overdue' %}selected{% endif %}>
-            Overdue
-        </option>
-    </select>
-
-    <button type="submit">Search / Filter</button>
-
-    <a href="{% url 'invoices:invoice_list' %}">Clear</a>
-
-</form>
-
-<table border="1" cellpadding="10">
-
-    <tr>
-        <th>Invoice Number</th>
-        <th>Customer</th>
-        <th>Issue Date</th>
-        <th>Due Date</th>
-        <th>Status</th>
-        <th>Actions</th>
-    </tr>
-
-    {% for invoice in page_obj %}
-
-    <tr>
-        <td>{{ invoice.invoice_number }}</td>
-        <td>{{ invoice.customer.name }}</td>
-        <td>{{ invoice.issue_date }}</td>
-        <td>{{ invoice.due_date }}</td>
-        <td>{{ invoice.status }}</td>
-
-        <td>
-            <a href="{% url 'invoices:invoice_detail' invoice.pk %}">View</a>
-            |
-            <a href="{% url 'invoices:invoice_update' invoice.pk %}">Edit</a>
-            |
-            <a href="{% url 'invoices:invoice_delete' invoice.pk %}">Delete</a>
-        </td>
-    </tr>
-
-    {% empty %}
-
-    <tr>
-        <td colspan="6">No invoices found.</td>
-    </tr>
-
-    {% endfor %}
-
-</table>
-
-<div>
-
-    {% if page_obj.has_previous %}
-        <a href="?q={{ query }}&status={{ status }}&page=1">First</a>
-
-        <a href="?q={{ query }}&status={{ status }}&page={{ page_obj.previous_page_number }}">
-            Previous
-        </a>
+    {% if user.is_staff %}
+    <a href="{% url 'invoices:invoice_create' %}" class="btn btn-primary">
+        + Create Invoice
+    </a>
     {% endif %}
+</div>
 
-    Page {{ page_obj.number }} of {{ page_obj.paginator.num_pages }}
+<!-- Search and Filter -->
+<div class="card p-3 mb-4">
 
-    {% if page_obj.has_next %}
-        <a href="?q={{ query }}&status={{ status }}&page={{ page_obj.next_page_number }}">
-            Next
-        </a>
+    <form method="GET" class="row g-2">
 
-        <a href="?q={{ query }}&status={{ status }}&page={{ page_obj.paginator.num_pages }}">
-            Last
-        </a>
+        <div class="col-md-6">
+            <input
+                type="text"
+                name="q"
+                class="form-control"
+                placeholder="Search invoice number or customer..."
+                value="{{ query|default:'' }}"
+            >
+        </div>
+
+        <div class="col-md-3">
+            <select name="status" class="form-select">
+                <option value="">All Status</option>
+
+                <option value="Pending" {% if status == 'Pending' %}selected{% endif %}>
+                    Pending
+                </option>
+
+                <option value="Paid" {% if status == 'Paid' %}selected{% endif %}>
+                    Paid
+                </option>
+
+                <option value="Overdue" {% if status == 'Overdue' %}selected{% endif %}>
+                    Overdue
+                </option>
+            </select>
+        </div>
+
+        <div class="col-md-3 d-flex gap-2">
+            <button type="submit" class="btn btn-primary flex-grow-1">
+                Search
+            </button>
+
+            <a href="{% url 'invoices:invoice_list' %}"
+               class="btn btn-outline-secondary">
+                Clear
+            </a>
+        </div>
+
+    </form>
+</div>
+
+<!-- Invoice Table -->
+<div class="card p-3">
+
+    <h5 class="fw-bold mb-3">Invoice Records</h5>
+
+    <div class="table-responsive">
+
+        <table class="table table-hover align-middle">
+
+            <thead class="table-light">
+                <tr>
+                    <th>Invoice Number</th>
+                    <th>Customer</th>
+                    <th>Issue Date</th>
+                    <th>Due Date</th>
+                    <th>Status</th>
+                    <th>Actions</th>
+                </tr>
+            </thead>
+
+            <tbody>
+
+                {% for invoice in page_obj %}
+
+                <tr>
+                    <td class="fw-semibold">
+                        {{ invoice.invoice_number }}
+                    </td>
+
+                    <td>{{ invoice.customer.name }}</td>
+
+                    <td>{{ invoice.issue_date }}</td>
+
+                    <td>{{ invoice.due_date }}</td>
+
+                    <td>
+                        {% if invoice.status == 'Paid' %}
+                            <span class="badge bg-success">Paid</span>
+                        {% elif invoice.status == 'Pending' %}
+                            <span class="badge bg-warning text-dark">Pending</span>
+                        {% else %}
+                            <span class="badge bg-danger">Overdue</span>
+                        {% endif %}
+                    </td>
+
+                    <td>
+                        <div class="d-flex flex-wrap gap-2">
+
+                            <a href="{% url 'invoices:invoice_detail' invoice.pk %}"
+                               class="btn btn-sm btn-outline-info">
+                                View
+                            </a>
+
+                            {% if user.is_staff %}
+                            <a href="{% url 'invoices:invoice_update' invoice.pk %}"
+                               class="btn btn-sm btn-outline-primary">
+                                Edit
+                            </a>
+
+                            <a href="{% url 'invoices:invoice_delete' invoice.pk %}"
+                               class="btn btn-sm btn-outline-danger">
+                                Delete
+                            </a>
+                            {% endif %}
+
+                        </div>
+                    </td>
+                </tr>
+
+                {% empty %}
+
+                <tr>
+                    <td colspan="6" class="text-center text-muted py-4">
+                        No invoices found.
+                    </td>
+                </tr>
+
+                {% endfor %}
+
+            </tbody>
+
+        </table>
+
+    </div>
+
+    <!-- Pagination -->
+    {% if page_obj.has_other_pages %}
+
+    <nav aria-label="Invoice pagination">
+
+        <ul class="pagination justify-content-center mb-0">
+
+            {% if page_obj.has_previous %}
+
+            <li class="page-item">
+                <a class="page-link"
+                   href="?q={{ query|urlencode }}&status={{ status|urlencode }}&page=1">
+                    First
+                </a>
+            </li>
+
+            <li class="page-item">
+                <a class="page-link"
+                   href="?q={{ query|urlencode }}&status={{ status|urlencode }}&page={{ page_obj.previous_page_number }}">
+                    Previous
+                </a>
+            </li>
+
+            {% endif %}
+
+            <li class="page-item active">
+                <span class="page-link">
+                    {{ page_obj.number }} / {{ page_obj.paginator.num_pages }}
+                </span>
+            </li>
+
+            {% if page_obj.has_next %}
+
+            <li class="page-item">
+                <a class="page-link"
+                   href="?q={{ query|urlencode }}&status={{ status|urlencode }}&page={{ page_obj.next_page_number }}">
+                    Next
+                </a>
+            </li>
+
+            <li class="page-item">
+                <a class="page-link"
+                   href="?q={{ query|urlencode }}&status={{ status|urlencode }}&page={{ page_obj.paginator.num_pages }}">
+                    Last
+                </a>
+            </li>
+
+            {% endif %}
+
+        </ul>
+
+    </nav>
+
     {% endif %}
 
 </div>
